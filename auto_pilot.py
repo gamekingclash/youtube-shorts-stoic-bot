@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
-from main import build_shorts_video
+from main import build_shorts_video, _clean_stoic_title
 from uploader import upload_shorts_video
 from multi_platform_uploader import upload_to_facebook_reels, upload_to_tiktok
 
@@ -143,14 +143,12 @@ def _is_duplicate_stoic_item(candidate: str, history: list[dict]) -> bool:
 
 
 def _ensure_unique_title(title: str, topic: str, history: list[dict]) -> str:
+    title = _clean_stoic_title(title)
     cand_norm = _norm_text(title)
     past_titles = {_norm_text(item.get("title", "")) for item in history}
     if cand_norm and cand_norm not in past_titles:
         return title
-    clean_topic = re.sub(r"#shorts", "", topic or "", flags=re.IGNORECASE).strip().rstrip("?.!:-")
-    if len(clean_topic) > 50:
-        clean_topic = clean_topic[:50].rsplit(" ", 1)[0].rstrip(".,:-")
-    alt = f"{clean_topic} #shorts"
+    alt = _clean_stoic_title(topic or "")
     if _norm_text(alt) not in past_titles:
         print(f"[DEDUP] Replaced duplicate title '{title}' -> '{alt}'")
         return alt
