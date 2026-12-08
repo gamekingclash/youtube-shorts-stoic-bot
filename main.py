@@ -60,7 +60,7 @@ def _clean_stoic_title(raw_title: str) -> str:
     while len(words) > 3 and words[-1].lower().strip(".,:;-?!") in _TRAILING_DANGLING_WORDS:
         words.pop()
     t = " ".join(words).rstrip(".,:-")
-    return f"{t} #shorts"
+    return t
 
 
 def _cap_script_words(parsed: dict, max_words: int = 92) -> dict:
@@ -106,14 +106,14 @@ Return ONLY valid JSON with this exact structure:
   "description": "Engaging description with 5 relevant stoic philosophy hashtags",
   "scenes": [
     {{
-      "narration": "1-2 tight spoken sentences (13-16 words per scene) with natural punctuation for commanding cadence (plain text, no emojis or stage directions).",
+      "narration": "1-2 tight spoken sentences (7-9 words per scene) with natural punctuation for commanding cadence (plain text, no emojis or stage directions).",
       "search_query": "2-3 simple English keywords for stock video (e.g. 'stoic statue marble', 'storm ocean waves', 'solitary mountain man', 'ancient roman architecture', 'rain dark street')",
       "image_prompt": "Cinematic visual description"
     }}
   ]
 }}
 Rules:
-- Create EXACTLY 5 scenes total with STRICTLY 68 to 84 spoken words across ALL scenes combined (never under 64 words and NEVER over 88 words, so the video stays in the tight 26-33 second high-retention sweet spot).
+- Create EXACTLY 10 scenes total (fast 2.2-3.0s visual cuts per scene) with STRICTLY 68 to 84 spoken words across ALL scenes combined (never under 64 words and NEVER over 88 words, so the video stays in the tight 26-33 second high-retention sweet spot).
 - Scene 1 narration MUST open with a complete, punchy stoic hook sentence under 8 words (e.g. 'You have power over your mind.') followed by 1 short escalation sentence.
 - Final scene MUST end with a timeless Stoic binary choice question viewers instinctively answer in comments (e.g. 'Do you forgive betrayal, or cut them off silently?'). Do NOT write generic filler like 'Tell me below'.
 """
@@ -444,7 +444,33 @@ def create_ambient_drone(duration: float, out_path: Path, is_dark: bool = False)
 
     drone = drone * lfo
     # -24 dB relative to full scale: 10^(-24/20) = 0.0631
-    ambient = np.clip(drone * 0.0631, -1.0, 1.0)
+    ambient = drone * 0.0631
+
+    # Opening t=0.0 cinematic sub-boom + rising air-whoosh hook (grabs viewer in first 0.4s)
+    hit_len = min(n_samples, int(sample_rate * 0.42))
+    if hit_len > 0:
+        th = np.linspace(0.0, hit_len / sample_rate, hit_len, endpoint=False)
+        freq_sweep = 95.0 * np.exp(-3.2 * th) + 36.0
+        phase = 2.0 * np.pi * np.cumsum(freq_sweep) / sample_rate
+        boom = np.sin(phase) * np.exp(-6.5 * th) * 0.24
+        rng_np = np.random.default_rng(42)
+        noise = rng_np.normal(0.0, 1.0, hit_len)
+        whoosh = np.convolve(noise, np.ones(5) / 5.0, mode="same") * np.sin(np.pi * th / (hit_len / sample_rate)) * 0.055
+        ambient[:hit_len] += boom + whoosh
+
+    # Subtle transition whooshes every ~2.8s to reinforce fast visual pacing
+    rng_tr = np.random.default_rng(7)
+    tr_len = int(sample_rate * 0.16)
+    if tr_len > 10:
+        tt = np.linspace(0.0, tr_len / sample_rate, tr_len, endpoint=False)
+        tr_env = np.sin(np.pi * tt / (tr_len / sample_rate)) ** 2
+        tr_noise = np.convolve(rng_tr.normal(0.0, 1.0, tr_len), np.ones(7) / 7.0, mode="same") * tr_env * 0.028
+        pos = int(sample_rate * 2.8)
+        while pos + tr_len < n_samples:
+            ambient[pos : pos + tr_len] += tr_noise
+            pos += int(sample_rate * 2.8)
+
+    ambient = np.clip(ambient, -1.0, 1.0)
     int16_ambient = (ambient * 32767).astype(np.int16)
 
     with wave.open(str(out_path), "w") as wav:

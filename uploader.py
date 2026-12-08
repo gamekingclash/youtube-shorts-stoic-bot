@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -150,9 +151,10 @@ def upload_shorts_video(
     if tags is None:
         tags = ["shorts", "viral", "facts", "trending"]
 
-    # Ensure #shorts is in the title for guaranteed Shorts indexing
-    if "#shorts" not in title.lower():
-        title = f"{title[:90]} #shorts"
+    # Clean native title (no spammy #shorts suffix; keep #shorts in description & tags)
+    title = re.sub(r"\s*#shorts\b", "", title, flags=re.IGNORECASE).strip()
+    if "#shorts" not in description.lower():
+        description = f"{description.rstrip()}\n\n#shorts"
 
     body = {
         "snippet": {
