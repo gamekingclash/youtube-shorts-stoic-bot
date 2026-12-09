@@ -3,42 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1080, initial-scale=1.0" />
-  <title>Stoic Shorts — p5.brush + GSAP + HyperFrames</title>
+  <title>Stoic Shorts — HyperFrames Engine</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 1080px;
       height: 1920px;
       overflow: hidden;
-      background: #efe4cf;
-      font-family: "Georgia", "Liberation Serif", "DejaVu Serif", "Times New Roman", serif;
-      color: #1c1917;
+      background: #0b0805;
+      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
+      color: #fef3c7;
     }
     [data-composition-id="root"] {
       position: relative;
       width: 1080px;
       height: 1920px;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #f7efe0 0%, #e7d8be 72%, #d5bfa0 100%);
+      background: radial-gradient(circle at 50% 44%, #1f140a 0%, #0b0805 64%, #050302 100%);
     }
-    #p5-holder {
+    #webgl-canvas {
       position: absolute;
       inset: 0;
       width: 1080px;
       height: 1920px;
+      display: block;
       z-index: 1;
     }
-    #p5-holder canvas {
-      display: block;
-      width: 1080px !important;
-      height: 1920px !important;
-    }
-    .paper-vignette {
+    .aura-glow {
       position: absolute;
-      inset: 0;
+      inset: -10%;
       z-index: 2;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 46%, transparent 50%, rgba(41, 28, 14, 0.42) 100%);
+      background:
+        radial-gradient(circle at 28% 36%, rgba(217, 119, 6, 0.20), transparent 46%),
+        radial-gradient(circle at 74% 62%, rgba(253, 230, 138, 0.15), transparent 48%);
+      mix-blend-mode: screen;
+    }
+    .vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 44%, rgba(5, 3, 2, 0.84) 100%);
     }
     .hud-top {
       position: absolute;
@@ -49,34 +55,37 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
+      gap: 16px;
     }
     .pill {
       padding: 12px 24px;
       border-radius: 999px;
-      border: 2px solid #92400e;
-      background: rgba(255, 249, 238, 0.88);
+      border: 2px solid rgba(217, 119, 6, 0.78);
+      background: rgba(14, 10, 6, 0.84);
       font-size: 22px;
       font-weight: 800;
-      letter-spacing: 3px;
+      letter-spacing: 2.5px;
       text-transform: uppercase;
-      color: #78350f;
+      color: #fde68a;
+    }
+    .pill.accent {
+      border-color: rgba(253, 230, 138, 0.82);
+      color: #fbbf24;
     }
     .headline-card {
       position: absolute;
-      top: 215px;
+      top: 204px;
       left: 64px;
       right: 64px;
       z-index: 6;
-      padding: 30px 36px;
-      border-radius: 22px;
-      background: rgba(28, 22, 16, 0.9);
-      border: 4px solid #b45309;
-      box-shadow: 0 20px 48px rgba(41, 28, 14, 0.35);
+      padding: 28px 34px;
+      border-radius: 24px;
+      background: rgba(14, 10, 6, 0.88);
+      border: 4px solid #d97706;
+      box-shadow: 0 0 46px rgba(217, 119, 6, 0.34);
       text-align: center;
     }
     .kicker {
-      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
       font-size: 23px;
       font-weight: 800;
       letter-spacing: 4px;
@@ -85,14 +94,52 @@
       margin-bottom: 10px;
     }
     .headline {
-      font-size: 48px;
+      font-size: 46px;
       font-weight: 900;
-      line-height: 1.15;
-      color: #fef3c7;
+      line-height: 1.14;
+      color: #fefce8;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.88);
+    }
+    .curve-panel {
+      position: absolute;
+      top: 486px;
+      left: 64px;
+      right: 64px;
+      height: 290px;
+      z-index: 4;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(22, 15, 9, 0.62) 0%, rgba(11, 8, 5, 0.76) 100%);
+      border: 2px solid rgba(217, 119, 6, 0.36);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.50);
+      padding: 18px 24px;
+      pointer-events: none;
+    }
+    .curve-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .curve-label {
+      color: #fde68a;
+    }
+    .curve-metric {
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+    }
+    #equilibrium-svg {
+      width: 100%;
+      height: 215px;
+      display: block;
+      overflow: visible;
     }
     .caption-stage {
       position: absolute;
-      bottom: 240px;
+      bottom: 228px;
       left: 56px;
       right: 56px;
       z-index: 7;
@@ -103,24 +150,25 @@
       pointer-events: none;
     }
     .caption-box {
-      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
       padding: 22px 34px;
-      border-radius: 20px;
-      background: rgba(24, 19, 14, 0.92);
-      border: 3px solid #d97706;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      border-radius: 22px;
+      background: rgba(14, 10, 6, 0.90);
+      border: 3px solid rgba(217, 119, 6, 0.82);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.82);
       text-align: center;
-      font-size: 48px;
+      font-size: 50px;
       font-weight: 900;
       line-height: 1.18;
-      color: #fef3c7;
+      letter-spacing: 0.5px;
+      color: #fde68a;
       text-transform: uppercase;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.92);
       opacity: 0;
     }
     .caption-box.hook {
-      border-color: #f59e0b;
+      border-color: #fde68a;
       color: #ffffff;
-      box-shadow: 0 0 36px rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 40px rgba(217, 119, 6, 0.55);
     }
     .progress-bar {
       position: absolute;
@@ -129,20 +177,25 @@
       right: 64px;
       height: 10px;
       border-radius: 999px;
-      background: rgba(41, 28, 14, 0.22);
+      background: rgba(253, 230, 138, 0.14);
       overflow: hidden;
       z-index: 8;
     }
     .progress-fill {
       width: 100%;
       height: 100%;
-      background: linear-gradient(90deg, #92400e, #d97706, #f59e0b);
+      background: linear-gradient(90deg, #b45309, #d97706, #fde68a);
       transform-origin: left center;
       transform: scaleX(0);
     }
   </style>
-  <script src="./node_modules/p5/lib/p5.min.js"></script>
-  <script src="./node_modules/p5.brush/dist/p5.brush.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js"
+      }
+    }
+  </script>
   <script src="./node_modules/gsap/dist/gsap.min.js"></script>
   <script src="./render_manifest.js"></script>
 </head>
@@ -155,17 +208,71 @@
     data-duration="{{DURATION}}"
   >
     <audio src="{{AUDIO_SRC}}" data-start="0" data-duration="{{DURATION}}" data-has-audio="true"></audio>
-    <div id="p5-holder"></div>
-    <div class="paper-vignette"></div>
+    <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
+    <div class="aura-glow"></div>
+    <div class="vignette"></div>
 
     <div class="hud-top">
       <div class="pill">STOIC WISDOM</div>
-      <div id="scene-pill" class="pill">01 / 04</div>
+      <div id="scene-pill" class="pill accent">01 / 04</div>
     </div>
 
     <div id="headline-card" class="headline-card">
-      <div id="kicker-text" class="kicker">MARCUS AURELIUS</div>
+      <div id="kicker-text" class="kicker">STOIC HOOK</div>
       <div id="headline-text" class="headline">MASTER YOUR MIND</div>
+    </div>
+
+    <div class="curve-panel">
+      <div class="curve-header">
+        <span class="curve-label">STOIC EQUILIBRIUM</span>
+        <span id="curve-metric" class="curve-metric">DISCIPLINE 40.0%</span>
+      </div>
+      <svg id="equilibrium-svg" viewBox="0 0 904 215" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="stoicStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#b45309" />
+            <stop offset="45%" stop-color="#d97706" />
+            <stop offset="80%" stop-color="#fbbf24" />
+            <stop offset="100%" stop-color="#fde68a" />
+          </linearGradient>
+          <linearGradient id="stoicFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="rgba(217, 119, 6, 0.34)" />
+            <stop offset="50%" stop-color="rgba(253, 230, 138, 0.06)" />
+            <stop offset="100%" stop-color="rgba(180, 83, 9, 0.28)" />
+          </linearGradient>
+          <clipPath id="curveRevealClip">
+            <rect id="curve-clip-rect" x="0" y="0" width="904" height="215" />
+          </clipPath>
+        </defs>
+        <line x1="0" y1="48" x2="904" y2="48" stroke="rgba(217, 119, 6, 0.16)" stroke-width="1.5" stroke-dasharray="6 8" />
+        <line x1="0" y1="108" x2="904" y2="108" stroke="rgba(253, 230, 138, 0.32)" stroke-width="1.5" stroke-dasharray="8 6" />
+        <line x1="0" y1="168" x2="904" y2="168" stroke="rgba(217, 119, 6, 0.16)" stroke-width="1.5" stroke-dasharray="6 8" />
+        <path
+          id="equilibrium-area"
+          d=""
+          fill="url(#stoicFill)"
+          clip-path="url(#curveRevealClip)"
+        />
+        <path
+          id="equilibrium-ghost"
+          d=""
+          fill="none"
+          stroke="rgba(217, 119, 6, 0.22)"
+          stroke-width="3.5"
+          stroke-linecap="round"
+        />
+        <path
+          id="equilibrium-path"
+          d=""
+          fill="none"
+          stroke="url(#stoicStroke)"
+          stroke-width="6.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <circle id="equilibrium-halo" cx="12" cy="108" r="18" fill="rgba(253, 230, 138, 0.28)" />
+        <circle id="equilibrium-dot" cx="12" cy="108" r="8" fill="#fde68a" stroke="#ffffff" stroke-width="2.5" />
+      </svg>
     </div>
 
     <div class="caption-stage">
@@ -177,9 +284,12 @@
     </div>
   </div>
 
-  <script>
-    const MANIFEST = window.CHANNEL_MANIFEST || { title: "Stoic Wisdom", duration: 30, scenes: [], captions: [] };
+  <script type="module">
+    import * as THREE from "three";
+
+    const MANIFEST = window.CHANNEL_MANIFEST;
     const DURATION = Number(MANIFEST.duration) || 30;
+    const SCENES = MANIFEST.scenes || [];
 
     function hashString(str) {
       let h = 2166136261 >>> 0;
@@ -190,38 +300,288 @@
       return h >>> 0;
     }
 
-    const BASE_SEED = hashString(MANIFEST.title || "stoic");
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
 
-    let currentTime = 0;
-    let p5Ready = false;
+    const canvas = document.getElementById("webgl-canvas");
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(1080, 1920, false);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0b0805, 0.022);
+    const camera = new THREE.PerspectiveCamera(56, 1080 / 1920, 0.1, 250);
+    const rand = mulberry32(hashString(MANIFEST.title || "stoic"));
+
+    // Lighting for classical obsidian marble, antique bronze & warm gold colonnade
+    const ambientLight = new THREE.AmbientLight(0xfef3c7, 0.72);
+    scene.add(ambientLight);
+    const bronzeLight = new THREE.DirectionalLight(0xd97706, 2.5);
+    bronzeLight.position.set(-7, 10, 9);
+    scene.add(bronzeLight);
+    const goldLight = new THREE.DirectionalLight(0xfde68a, 2.3);
+    goldLight.position.set(7, 9, 7);
+    scene.add(goldLight);
+
+    // 1. Forward-scrolling antique bronze/gold perspective grid floor
+    const gridGroup = new THREE.Group();
+    const gridSize = 48;
+    const gridDivs = 24;
+    const floorY = -3.4;
+    const gridFloorA = new THREE.GridHelper(gridSize, gridDivs, 0xd97706, 0x78350f);
+    gridFloorA.position.set(0, floorY, -12);
+    gridFloorA.material.transparent = true;
+    gridFloorA.material.opacity = 0.52;
+    const gridFloorB = new THREE.GridHelper(gridSize, gridDivs, 0xfde68a, 0x92400e);
+    gridFloorB.position.set(0, floorY, -12 - gridSize);
+    gridFloorB.material.transparent = true;
+    gridFloorB.material.opacity = 0.44;
+    gridGroup.add(gridFloorA, gridFloorB);
+    scene.add(gridGroup);
+
+    // 2. Classical Lit Temple Colonnade: 28 marble & bronze 3D columns in 2 symmetrical rows
+    const colonnadeGroup = new THREE.Group();
+    const columns = [];
+    const columnCount = 28;
+    const pairCount = columnCount / 2;
+    const zMin = -48;
+    const zMax = 8;
+    const zSpan = zMax - zMin;
+    const zStep = zSpan / pairCount;
+    const scrollSpeed = 4.2;
+
+    const pedestalGeo = new THREE.BoxGeometry(1.18, 0.56, 1.18);
+    const shaftGeo = new THREE.CylinderGeometry(0.36, 0.44, 6.2, 16);
+    const capitalGeo = new THREE.BoxGeometry(1.22, 0.48, 1.22);
+
+    const pedestalEdgesGeo = new THREE.EdgesGeometry(pedestalGeo);
+    const shaftEdgesGeo = new THREE.EdgesGeometry(shaftGeo, 15);
+    const capitalEdgesGeo = new THREE.EdgesGeometry(capitalGeo);
+
+    const marbleMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2c1d,
+      emissive: 0x1c1208,
+      emissiveIntensity: 0.45,
+      metalness: 0.38,
+      roughness: 0.42
+    });
+    const ivoryMarbleMat = new THREE.MeshStandardMaterial({
+      color: 0x5c462e,
+      emissive: 0x261a0e,
+      emissiveIntensity: 0.42,
+      metalness: 0.34,
+      roughness: 0.38
+    });
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: 0xb45309,
+      emissive: 0x451a03,
+      emissiveIntensity: 0.65,
+      metalness: 0.76,
+      roughness: 0.25
+    });
+    const goldCapitalMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.72,
+      metalness: 0.80,
+      roughness: 0.22
+    });
+
+    const goldEdgeMat = new THREE.LineBasicMaterial({
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.75
+    });
+    const fluteEdgeMat = new THREE.LineBasicMaterial({
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.34
+    });
+
+    for (let i = 0; i < columnCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const pairIdx = Math.floor(i / 2);
+      const colGroup = new THREE.Group();
+
+      const pedestal = new THREE.Mesh(pedestalGeo, bronzeMat);
+      pedestal.position.y = floorY + 0.28;
+      pedestal.add(new THREE.LineSegments(pedestalEdgesGeo, goldEdgeMat));
+
+      const shaft = new THREE.Mesh(shaftGeo, pairIdx % 2 === 0 ? marbleMat : ivoryMarbleMat);
+      shaft.position.y = floorY + 0.56 + 3.1;
+      shaft.add(new THREE.LineSegments(shaftEdgesGeo, fluteEdgeMat));
+
+      const capital = new THREE.Mesh(capitalGeo, goldCapitalMat);
+      capital.position.y = floorY + 0.56 + 6.2 + 0.24;
+      capital.add(new THREE.LineSegments(capitalEdgesGeo, goldEdgeMat));
+
+      colGroup.add(pedestal, shaft, capital);
+
+      const x = side * 3.65;
+      const baseZ = zMin + pairIdx * zStep;
+      colGroup.position.set(x, 0, baseZ);
+      colonnadeGroup.add(colGroup);
+      columns.push({ group: colGroup, baseZ, side, pairIdx });
+    }
+    scene.add(colonnadeGroup);
+
+    // 3. 900 seeded golden dust motes rising smoothly (deterministic Mulberry32 PRNG)
+    const pCount = 900;
+    const pBaseX = new Float32Array(pCount);
+    const pBaseY = new Float32Array(pCount);
+    const pBaseZ = new Float32Array(pCount);
+    const pSpeed = new Float32Array(pCount);
+    const pPos = new Float32Array(pCount * 3);
+    const pCol = new Float32Array(pCount * 3);
+    const cIvoryGold = new THREE.Color(0xfde68a);
+    const cAmberGold = new THREE.Color(0xfbbf24);
+    const cBronze = new THREE.Color(0xd97706);
+
+    for (let i = 0; i < pCount; i++) {
+      pBaseX[i] = (rand() - 0.5) * 16;
+      pBaseY[i] = rand() * 20 - 6;
+      pBaseZ[i] = zMin + rand() * (zSpan - 2);
+      pSpeed[i] = 1.4 + rand() * 2.6;
+      const pick = rand();
+      const mix = pick > 0.5 ? cIvoryGold : (pick > 0.18 ? cAmberGold : cBronze);
+      pCol[i * 3] = mix.r;
+      pCol[i * 3 + 1] = mix.g;
+      pCol[i * 3 + 2] = mix.b;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+    pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+    const particles = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.90 })
+    );
+    scene.add(particles);
+
+    // 4. Build damped Stoic Equilibrium oscillation SVG curve (chaos -> straight equilibrium line)
+    const stoicPath = document.getElementById("equilibrium-path");
+    const stoicGhost = document.getElementById("equilibrium-ghost");
+    const stoicArea = document.getElementById("equilibrium-area");
+    const curveClipRect = document.getElementById("curve-clip-rect");
+    const stoicDot = document.getElementById("equilibrium-dot");
+    const stoicHalo = document.getElementById("equilibrium-halo");
+    const curveMetric = document.getElementById("curve-metric");
+
+    const xStart = 12;
+    const xEnd = 892;
+    const yEq = 108;
+    const sampleCount = 180;
+    const pathPts = [];
+    for (let i = 0; i <= sampleCount; i++) {
+      const u = i / sampleCount;
+      const x = xStart + u * (xEnd - xStart);
+      const settle = Math.max(0, 1 - Math.pow(u / 0.88, 2.2));
+      const amp = 78 * Math.exp(-4.0 * u) * settle;
+      const y = yEq + amp * Math.cos(u * Math.PI * 7.5);
+      pathPts.push(`${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`);
+    }
+    const curveD = pathPts.join(" ");
+    const areaD = `M ${xStart} ${yEq} ${pathPts.slice(1).join(" ")} L ${xEnd} ${yEq} Z`;
+    stoicPath.setAttribute("d", curveD);
+    stoicGhost.setAttribute("d", curveD);
+    stoicArea.setAttribute("d", areaD);
+
+    const pathTotalLen = stoicPath.getTotalLength();
+    stoicPath.style.strokeDasharray = `${pathTotalLen}`;
 
     const scenePill = document.getElementById("scene-pill");
     const kickerEl = document.getElementById("kicker-text");
     const headlineEl = document.getElementById("headline-text");
     const captionBox = document.getElementById("caption-box");
-    const scenes = MANIFEST.scenes || [];
-    const totalScenes = scenes.length || 1;
+    const totalScenes = SCENES.length || 1;
 
-    function getActiveScene(t) {
+    function getSmoothSceneElevation(t) {
+      let elev = 0;
+      for (let i = 1; i < SCENES.length; i++) {
+        const s = SCENES[i].start;
+        const k = Math.min(Math.max((t - s + 0.35) / 0.7, 0), 1);
+        const smooth = k * k * (3 - 2 * k);
+        elev += smooth * 0.22;
+      }
+      return elev;
+    }
+
+    function renderAt(t) {
+      const p = Math.min(Math.max(t / DURATION, 0), 1);
+
+      // 1. Scroll antique bronze/gold grid floor forward smoothly
+      const gridStep = (t * scrollSpeed) % gridSize;
+      gridFloorA.position.z = -12 + gridStep;
+      gridFloorB.position.z = -12 - gridSize + gridStep;
+
+      // 2. Stream 28 classical marble & bronze columns continuously forward along Z (-48 -> +8)
+      const travel = t * scrollSpeed;
+      for (let i = 0; i < columns.length; i++) {
+        const col = columns[i];
+        const z = ((col.baseZ + travel - zMin) % zSpan) + zMin;
+        col.group.position.z = z;
+      }
+
+      // 3. 900 seeded golden dust motes rising smoothly
+      const posAttr = pGeo.getAttribute("position");
+      for (let i = 0; i < pCount; i++) {
+        const yRaw = ((pBaseY[i] + t * pSpeed[i] + 6) % 20) - 6;
+        posAttr.array[i * 3] = pBaseX[i] + Math.sin(t * 1.1 + i * 0.37) * 0.14;
+        posAttr.array[i * 3 + 1] = yRaw;
+        posAttr.array[i * 3 + 2] = ((pBaseZ[i] + travel * 0.65 - zMin) % zSpan) + zMin;
+      }
+      posAttr.needsUpdate = true;
+
+      // 4. Active scene detection
       let activeIdx = 0;
-      let activeScene = scenes[0] || null;
-      for (let i = 0; i < scenes.length; i++) {
-        const sc = scenes[i];
+      let activeScene = SCENES[0];
+      for (let i = 0; i < SCENES.length; i++) {
+        const sc = SCENES[i];
         if (t >= sc.start && t < sc.end) {
-          activeIdx = i;
           activeScene = sc;
+          activeIdx = i;
           break;
         }
       }
-      if (scenes.length && t >= scenes[scenes.length - 1].start) {
-        activeIdx = scenes.length - 1;
-        activeScene = scenes[activeIdx];
+      if (SCENES.length && t >= SCENES[SCENES.length - 1].start) {
+        activeIdx = SCENES.length - 1;
+        activeScene = SCENES[activeIdx];
       }
-      return { activeIdx, activeScene };
-    }
 
-    function updateDom(t) {
-      const { activeIdx, activeScene } = getActiveScene(t);
+      // 5. Steady architectural camera glide down the colonnade with subtle scene-synced elevation shifts
+      const sceneElev = getSmoothSceneElevation(t);
+      camera.position.set(
+        Math.sin(t * 0.28) * 0.26,
+        0.15 + sceneElev + Math.sin(t * 0.42) * 0.14,
+        7.4 - Math.sin(t * 0.32) * 0.35
+      );
+      camera.lookAt(0, 0.1 + sceneElev * 0.45, -18);
+
+      // 6. Sync SVG Stoic Equilibrium curve to t
+      const curveProgress = Math.min(Math.max(0.06 + p * 0.94, 0.06), 1.0);
+      stoicPath.style.strokeDashoffset = `${(pathTotalLen * (1 - curveProgress)).toFixed(2)}`;
+      const pt = stoicPath.getPointAtLength(pathTotalLen * curveProgress);
+      stoicDot.setAttribute("cx", pt.x.toFixed(2));
+      stoicDot.setAttribute("cy", pt.y.toFixed(2));
+      stoicHalo.setAttribute("cx", pt.x.toFixed(2));
+      stoicHalo.setAttribute("cy", pt.y.toFixed(2));
+      curveClipRect.setAttribute("width", Math.max(14, pt.x).toFixed(2));
+      const disciplinePct = (40 + p * 60).toFixed(1);
+      curveMetric.textContent = `DISCIPLINE ${disciplinePct}%`;
+
+      // 7. Update HUD & captions
       if (activeScene) {
         scenePill.textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(totalScenes).padStart(2, "0")}`;
         kickerEl.textContent = activeScene.kicker || "STOIC WISDOM";
@@ -239,88 +599,14 @@
         captionBox.textContent = activeCap.text;
         captionBox.classList.toggle("hook", Boolean(activeCap.is_hook));
         const age = Math.min(Math.max((t - activeCap.start) / 0.08, 0), 1);
-        const s = 0.92 + 0.08 * age;
+        const s = 0.9 + 0.1 * age;
         captionBox.style.opacity = String(age);
         captionBox.style.transform = `scale(${s.toFixed(3)})`;
       } else {
         captionBox.style.opacity = "0";
       }
-    }
 
-    function setup() {
-      const cnv = createCanvas(1080, 1920, WEBGL);
-      cnv.parent("p5-holder");
-      pixelDensity(1);
-      brush.load();
-      noLoop();
-      p5Ready = true;
-      redraw();
-    }
-
-    function draw() {
-      const t = currentTime;
-      const { activeIdx } = getActiveScene(t);
-
-      // Deterministic seeds per frame derived from title FNV hash
-      randomSeed(BASE_SEED);
-      noiseSeed(BASE_SEED);
-      brush.seed(BASE_SEED);
-
-      background(242, 232, 212);
-
-      // 1. Watercolor Stoic sun/bronze wash in center
-      const sceneEnergy = 1 + (activeIdx % 3) * 0.18;
-      brush.noStroke();
-      brush.fill("#d97706", 75);
-      brush.fillBleed(0.4, "out");
-      const washR = 230 + Math.sin(t * 1.45 * sceneEnergy) * 32;
-      brush.circle(0, -40, washR);
-
-      brush.fill("#7c2d12", 55);
-      brush.fillBleed(0.35, "in");
-      brush.circle(Math.cos(t * 0.85) * 95, -40 + Math.sin(t * 0.85) * 65, 150);
-
-      // 2. Rotating Stoic Compass & Architectural Rings (charcoal & ink)
-      brush.noFill();
-      brush.pick("charcoal");
-      brush.stroke("#292524", 1.8);
-      push();
-      rotate(t * 0.32 * sceneEnergy);
-      brush.circle(0, -40, 320 + Math.sin(t * 1.8) * 18);
-      pop();
-
-      brush.pick("pen");
-      brush.stroke("#92400e", 2.2);
-      push();
-      rotate(-t * 0.45 * sceneEnergy);
-      const sq = 220 + Math.cos(t * 1.5) * 20;
-      brush.rect(-sq, -40 - sq, sq * 2, sq * 2);
-      pop();
-
-      // 3. Dynamic radiating ink rays (fast, energetic)
-      brush.pick("rotring");
-      brush.stroke("#1c1917", 1.4);
-      const rayCount = 12;
-      for (let i = 0; i < rayCount; i++) {
-        const a = (i / rayCount) * Math.PI * 2 + t * 0.58;
-        const r1 = 150 + (i % 2) * 35;
-        const r2 = 340 + Math.sin(t * 2.3 + i) * 45;
-        brush.line(
-          Math.cos(a) * r1, -40 + Math.sin(a) * r1,
-          Math.cos(a) * r2, -40 + Math.sin(a) * r2
-        );
-      }
-
-      // 4. Flowing calligraphic ink waves
-      brush.pick("pen");
-      brush.stroke("#78350f", 1.6);
-      for (let w = 0; w < 3; w++) {
-        const yBase = 260 + w * 45;
-        const xOff = Math.sin(t * 1.7 + w) * 65;
-        brush.line(-380 + xOff, yBase, 380 + xOff, yBase + Math.cos(t * 2.1 + w) * 20);
-      }
-
-      updateDom(t);
+      renderer.render(scene, camera);
     }
 
     const simState = { t: 0 };
@@ -330,25 +616,21 @@
       t: DURATION,
       duration: DURATION,
       ease: "none",
-      onUpdate: () => {
-        currentTime = simState.t;
-        updateDom(currentTime);
-        if (p5Ready) redraw();
-      }
+      onUpdate: () => renderAt(simState.t)
     }, 0);
 
     tl.to("#progress-fill", { scaleX: 1, duration: DURATION, ease: "none" }, 0);
 
-    for (const sc of scenes.slice(1)) {
+    for (const sc of SCENES.slice(1)) {
       tl.fromTo(
         "#headline-card",
-        { scale: 0.95, y: 14 },
-        { scale: 1, y: 0, duration: 0.25, ease: "back.out(1.5)" },
+        { scale: 0.94, y: 18 },
+        { scale: 1, y: 0, duration: 0.25, ease: "back.out(1.6)" },
         sc.start
       );
     }
 
-    updateDom(0);
+    renderAt(0);
     window.__timelines = window.__timelines || {};
     window.__timelines["root"] = tl;
   </script>

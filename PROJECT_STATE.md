@@ -8,10 +8,11 @@
 
 - (`2026-12-01`) Tightened script length guard to `64–88` words (`26–33s` sweet spot; Nov 30 `32s` Short hit `85` views in 3h) with `_cap_script_words(max_words=92)`, binary comment CTA, and routed fallback + `_ensure_unique_title` through expanded `_clean_stoic_title`; verified with `py_compile` + unit tests.
 - (`2026-12-05`) Moved `.github/workflows/daily_stoic_shorts.yml` cron from `45 17 * * *` (`17:45 UTC`) to `37 9 * * *` (`09:37 UTC`) to absorb GitHub Actions cron lag ahead of the `22:00 UTC` publish slot.
-- (`2026-12-09`) Integrated deterministic HyperFrames + GSAP + p5.brush (`stoic_template.html`) renderer into `main.py`, `hyperframes/package.json`, `.gitignore`, and `.github/workflows/daily_stoic_shorts.yml` (with MoviePy fallback). Verified end-to-end render (`Stoic_Why_Marcus_Aurelius_Never_Complaine.mp4`, `24.73s`, `1080x1920 @ 30fps`, `h264 + aac`, zero browser errors) and copied sample to `C:\Users\Admin\Desktop\HyperFrames_Samples\stoic_bot_sample.mp4`.
+- (`2026-12-09`) Integrated deterministic HyperFrames + GSAP + p5.brush (`stoic_template.html`) renderer into `main.py`, `hyperframes/package.json`, `.gitignore`, and `.github/workflows/daily_stoic_shorts.yml` (with MoviePy fallback).
+- (`2026-12-09`) Upgraded `hyperframes/stoic_template.html` to Finance-grade lit 3D classical temple colonnade (`28` marble/bronze columns + scrolling bronze `GridHelper` + `STOIC EQUILIBRIUM` live SVG HUD panel, added `three@^0.183.2` to `hyperframes/package.json` & `package-lock.json`) and verified `stoic_v2_sample.mp4` (`24.73s`, `1080x1920 @ 30fps`, `h264 + aac`, `0` browser errors).
 
 ## Current State
-- `youtube-shorts-stoic-bot` upgraded with HyperFrames + GSAP + p5.brush, verified, and pushed to `origin/main` (cron `09:37 UTC` -> publishes `22:00 UTC`).
+- `youtube-shorts-stoic-bot` upgraded with the lit 3D temple colonnade + live equilibrium HUD template, verified locally, and pushed to `origin/main` (cron `09:37 UTC` -> publishes `22:00 UTC`).
 
 ## Next Step
 - Monitor the next scheduled GitHub Actions `daily_stoic_shorts.yml` run for SwiftShader render time and YouTube upload.
