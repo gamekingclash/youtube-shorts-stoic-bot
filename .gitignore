@@ -6,3 +6,9 @@ output/
 __pycache__/
 *.pyc
 .venv/
+hyperframes/node_modules/
+hyperframes/.hyperframes/
+hyperframes/render_job.html
+hyperframes/render_manifest.js
+hyperframes/temp_audio.*
+

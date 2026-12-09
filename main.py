@@ -3,6 +3,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 import textwrap
 import time
@@ -713,12 +715,203 @@ def render_caption_overlay(text: str, is_hook: bool = False) -> np.ndarray:
     return np.array(canvas)
 
 
+def _headline_from_narration(narration: str, fallback: str) -> str:
+    """Extracts a punchy uppercase headline from the scene's narration."""
+    clean = re.sub(r"\s+", " ", (narration or "").strip())
+    first_sent = re.split(r"(?<=[.!?])\s+", clean)[0] if clean else fallback
+    words = first_sent.rstrip(".!?").split()
+    if len(words) > 7:
+        words = words[:7]
+    return (" ".join(words) or fallback).upper()
+
+
+def _render_with_hyperframes(
+    meta: dict,
+    topic: str,
+    scene_audio_paths: list[Path],
+    scene_durations: list[float],
+    all_captions: list[dict],
+    total_duration: float,
+    output_path: Path,
+) -> bool:
+    """Renders Stoic Shorts deterministically via HyperFrames + GSAP + p5.brush."""
+    hf_dir = BASE_DIR / "hyperframes"
+    template_path = hf_dir / "stoic_template.html"
+    if not template_path.exists():
+        print("[WARN] HyperFrames template missing; falling back to MoviePy.")
+        return False
+
+    ffmpeg_exe = shutil.which("ffmpeg")
+    if not ffmpeg_exe:
+        try:
+            import imageio_ffmpeg
+            ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            ffmpeg_exe = None
+    if not ffmpeg_exe:
+        print("[WARN] FFmpeg executable not found; falling back to MoviePy.")
+        return False
+
+    # 1. Concatenate scene MP3s to WAV, mix -24 dB ambient drone -> temp_audio.m4a
+    wav_parts = []
+    for i, (mp3_p, dur) in enumerate(zip(scene_audio_paths, scene_durations)):
+        part_wav = TEMP_DIR / f"hf_part_{i}.wav"
+        subprocess.run(
+            [
+                ffmpeg_exe, "-y", "-i", str(mp3_p),
+                "-af", f"apad=whole_dur={dur:.3f}",
+                "-ar", "44100", "-ac", "1", str(part_wav),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        wav_parts.append(part_wav)
+
+    concat_txt = TEMP_DIR / "hf_concat.txt"
+    concat_txt.write_text(
+        "\n".join(f"file '{p.as_posix()}'" for p in wav_parts),
+        encoding="utf-8",
+    )
+    speech_wav = TEMP_DIR / "hf_speech.wav"
+    subprocess.run(
+        [ffmpeg_exe, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(speech_wav)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    ambient_wav = TEMP_DIR / "ambient_drone.wav"
+    create_ambient_drone(total_duration, ambient_wav, is_dark=False)
+
+    final_audio = hf_dir / "temp_audio.m4a"
+    subprocess.run(
+        [
+            ffmpeg_exe, "-y", "-i", str(speech_wav), "-i", str(ambient_wav),
+            "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:weights=1.0 0.7[a]",
+            "-map", "[a]", "-c:a", "aac", "-b:a", "192k", str(final_audio),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    # 2. Build scene & caption manifest
+    scenes_manifest = []
+    t_cur = 0.0
+    raw_scenes = meta.get("scenes") or []
+    for idx, (sc, dur) in enumerate(zip(raw_scenes, scene_durations)):
+        if idx == 0:
+            kicker = "STOIC HOOK"
+            headline = _clean_stoic_title(meta.get("title", topic)).upper()
+        elif idx == len(raw_scenes) - 1:
+            kicker = "YOUR VERDICT"
+            headline = _headline_from_narration(sc.get("narration", ""), "CHOOSE YOUR PATH")
+        else:
+            kicker = f"PRINCIPLE {idx + 1:02d}"
+            headline = _headline_from_narration(sc.get("narration", ""), "STOIC DISCIPLINE")
+        scenes_manifest.append({
+            "id": idx,
+            "kicker": kicker,
+            "headline": headline,
+            "start": round(t_cur, 3),
+            "end": round(t_cur + dur, 3),
+        })
+        t_cur += dur
+
+    manifest = {
+        "title": meta.get("title", topic),
+        "duration": round(total_duration, 3),
+        "fps": FPS,
+        "scenes": scenes_manifest,
+        "captions": [
+            {
+                "text": c["text"],
+                "start": round(float(c["start"]), 3),
+                "end": round(float(c["end"]), 3),
+                "is_hook": bool(c.get("is_hook", False)),
+            }
+            for c in all_captions
+        ],
+    }
+    (hf_dir / "render_manifest.js").write_text(
+        f"window.CHANNEL_MANIFEST = {json.dumps(manifest, ensure_ascii=False)};\n",
+        encoding="utf-8",
+    )
+
+    tpl = template_path.read_text(encoding="utf-8")
+    job_html = tpl.replace("{{DURATION}}", f"{total_duration:.3f}").replace("{{AUDIO_SRC}}", "./temp_audio.m4a")
+    (hf_dir / "render_job.html").write_text(job_html, encoding="utf-8")
+
+    npx_bin = "npx.cmd" if sys.platform == "win32" else "npx"
+    env = os.environ.copy()
+    ffmpeg_dir = str(Path(ffmpeg_exe).parent)
+    env["PATH"] = ffmpeg_dir + os.pathsep + env.get("PATH", "")
+
+    print(f"\n[HYPERFRAMES] Rendering deterministic 1080x1920 MP4 -> {output_path.name}...")
+    res = subprocess.run(
+        [npx_bin, "hyperframes", "render", "-c", "render_job.html", "--output", str(output_path)],
+        cwd=str(hf_dir),
+        env=env,
+    )
+    return res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 100_000
+
+
 def build_shorts_video(topic: str) -> Path:
     ensure_dirs()
 
     # 1. Script & metadata
     meta = generate_script_and_metadata(topic)
     scenes = meta["scenes"]
+
+    render_engine = os.getenv("RENDER_ENGINE", "hyperframes").strip().lower()
+    safe_title = re.sub(r"[^a-zA-Z0-9]+", "_", meta.get("title", topic))[:35]
+    output_path = OUTPUT_DIR / f"Stoic_{safe_title}.mp4"
+
+    if render_engine == "hyperframes":
+        try:
+            from moviepy import AudioFileClip
+
+            scene_audio_paths = []
+            scene_durations = []
+            all_captions = []
+            cumulative_time = 0.0
+
+            print(f"\n[STEP 1/2] Synthesizing TTS & word timings for {len(scenes)} scenes...")
+            for idx, scene in enumerate(scenes):
+                narration = scene["narration"]
+                audio_path = TEMP_DIR / f"scene_{idx}.mp3"
+                word_timings = generate_tts_with_word_timings(narration, audio_path)
+                ac = AudioFileClip(str(audio_path))
+                scene_dur = float(ac.duration)
+                ac.close()
+
+                captions = group_words_into_captions(
+                    word_timings, narration, scene_dur, is_hook_scene=(idx == 0), words_per_group=3
+                )
+                for cap in captions:
+                    all_captions.append({
+                        "text": cap["text"],
+                        "start": cumulative_time + cap["start"],
+                        "end": cumulative_time + cap["end"],
+                        "is_hook": cap.get("is_hook", False),
+                    })
+                scene_audio_paths.append(audio_path)
+                scene_durations.append(scene_dur)
+                cumulative_time += scene_dur
+
+            print("\n[STEP 2/2] Running HyperFrames + GSAP + p5.brush render...")
+            if _render_with_hyperframes(
+                meta, topic, scene_audio_paths, scene_durations, all_captions, cumulative_time, output_path
+            ):
+                meta_path = output_path.with_suffix(".json")
+                with open(meta_path, "w", encoding="utf-8") as f:
+                    json.dump(meta, f, indent=2, ensure_ascii=False)
+                print(f"\n[DONE] HyperFrames Stoic Short generated: {output_path}")
+                return output_path
+            print("[WARN] HyperFrames render failed; falling back to MoviePy.")
+        except Exception as exc:
+            print(f"[WARN] HyperFrames adapter error ({exc}); falling back to MoviePy.")
 
     from moviepy import (
         AudioFileClip,

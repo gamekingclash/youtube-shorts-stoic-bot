@@ -8,9 +8,10 @@
 
 - (`2026-12-01`) Tightened script length guard to `64–88` words (`26–33s` sweet spot; Nov 30 `32s` Short hit `85` views in 3h) with `_cap_script_words(max_words=92)`, binary comment CTA, and routed fallback + `_ensure_unique_title` through expanded `_clean_stoic_title`; verified with `py_compile` + unit tests.
 - (`2026-12-05`) Moved `.github/workflows/daily_stoic_shorts.yml` cron from `45 17 * * *` (`17:45 UTC`) to `37 9 * * *` (`09:37 UTC`) to absorb GitHub Actions cron lag ahead of the `22:00 UTC` publish slot.
+- (`2026-12-09`) Integrated deterministic HyperFrames + GSAP + p5.brush (`stoic_template.html`) renderer into `main.py`, `hyperframes/package.json`, `.gitignore`, and `.github/workflows/daily_stoic_shorts.yml` (with MoviePy fallback). Verified end-to-end render (`Stoic_Why_Marcus_Aurelius_Never_Complaine.mp4`, `24.73s`, `1080x1920 @ 30fps`, `h264 + aac`, zero browser errors) and copied sample to `C:\Users\Admin\Desktop\HyperFrames_Samples\stoic_bot_sample.mp4`.
 
 ## Current State
-- `youtube-shorts-stoic-bot` updated, verified, and pushed to `origin/main` (`32` subs, `18,113` views as of `2026-12-05`; cron `09:37 UTC` -> publishes `22:00 UTC`).
+- `youtube-shorts-stoic-bot` upgraded with HyperFrames + GSAP + p5.brush, verified, and pushed to `origin/main` (cron `09:37 UTC` -> publishes `22:00 UTC`).
 
 ## Next Step
-- Monitor 1x/day Stoic Shorts (`22:00 UTC`) and Sunday Long-Form cross-linked performance over the next 5–7 days.
+- Monitor the next scheduled GitHub Actions `daily_stoic_shorts.yml` run for SwiftShader render time and YouTube upload.

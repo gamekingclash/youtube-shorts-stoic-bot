@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, initial-scale=1.0" />
+  <title>Stoic Shorts — p5.brush + GSAP + HyperFrames</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #efe4cf;
+      font-family: "Georgia", "Liberation Serif", "DejaVu Serif", "Times New Roman", serif;
+      color: #1c1917;
+    }
+    [data-composition-id="root"] {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #f7efe0 0%, #e7d8be 72%, #d5bfa0 100%);
+    }
+    #p5-holder {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      z-index: 1;
+    }
+    #p5-holder canvas {
+      display: block;
+      width: 1080px !important;
+      height: 1920px !important;
+    }
+    .paper-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 46%, transparent 50%, rgba(41, 28, 14, 0.42) 100%);
+    }
+    .hud-top {
+      position: absolute;
+      top: 84px;
+      left: 64px;
+      right: 64px;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
+    }
+    .pill {
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: 2px solid #92400e;
+      background: rgba(255, 249, 238, 0.88);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #78350f;
+    }
+    .headline-card {
+      position: absolute;
+      top: 215px;
+      left: 64px;
+      right: 64px;
+      z-index: 6;
+      padding: 30px 36px;
+      border-radius: 22px;
+      background: rgba(28, 22, 16, 0.9);
+      border: 4px solid #b45309;
+      box-shadow: 0 20px 48px rgba(41, 28, 14, 0.35);
+      text-align: center;
+    }
+    .kicker {
+      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      color: #f59e0b;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .headline {
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: #fef3c7;
+    }
+    .caption-stage {
+      position: absolute;
+      bottom: 240px;
+      left: 56px;
+      right: 56px;
+      z-index: 7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 180px;
+      pointer-events: none;
+    }
+    .caption-box {
+      font-family: "DejaVu Sans", "Liberation Sans", "Segoe UI", system-ui, sans-serif;
+      padding: 22px 34px;
+      border-radius: 20px;
+      background: rgba(24, 19, 14, 0.92);
+      border: 3px solid #d97706;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1.18;
+      color: #fef3c7;
+      text-transform: uppercase;
+      opacity: 0;
+    }
+    .caption-box.hook {
+      border-color: #f59e0b;
+      color: #ffffff;
+      box-shadow: 0 0 36px rgba(245, 158, 11, 0.45);
+    }
+    .progress-bar {
+      position: absolute;
+      bottom: 84px;
+      left: 64px;
+      right: 64px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(41, 28, 14, 0.22);
+      overflow: hidden;
+      z-index: 8;
+    }
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #92400e, #d97706, #f59e0b);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+  </style>
+  <script src="./node_modules/p5/lib/p5.min.js"></script>
+  <script src="./node_modules/p5.brush/dist/p5.brush.js"></script>
+  <script src="./node_modules/gsap/dist/gsap.min.js"></script>
+  <script src="./render_manifest.js"></script>
+</head>
+<body>
+  <div
+    data-composition-id="root"
+    data-width="1080"
+    data-height="1920"
+    data-fps="30"
+    data-duration="{{DURATION}}"
+  >
+    <audio src="{{AUDIO_SRC}}" data-start="0" data-duration="{{DURATION}}" data-has-audio="true"></audio>
+    <div id="p5-holder"></div>
+    <div class="paper-vignette"></div>
+
+    <div class="hud-top">
+      <div class="pill">STOIC WISDOM</div>
+      <div id="scene-pill" class="pill">01 / 04</div>
+    </div>
+
+    <div id="headline-card" class="headline-card">
+      <div id="kicker-text" class="kicker">MARCUS AURELIUS</div>
+      <div id="headline-text" class="headline">MASTER YOUR MIND</div>
+    </div>
+
+    <div class="caption-stage">
+      <div id="caption-box" class="caption-box hook"></div>
+    </div>
+
+    <div class="progress-bar">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <script>
+    const MANIFEST = window.CHANNEL_MANIFEST || { title: "Stoic Wisdom", duration: 30, scenes: [], captions: [] };
+    const DURATION = Number(MANIFEST.duration) || 30;
+
+    function hashString(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    const BASE_SEED = hashString(MANIFEST.title || "stoic");
+
+    let currentTime = 0;
+    let p5Ready = false;
+
+    const scenePill = document.getElementById("scene-pill");
+    const kickerEl = document.getElementById("kicker-text");
+    const headlineEl = document.getElementById("headline-text");
+    const captionBox = document.getElementById("caption-box");
+    const scenes = MANIFEST.scenes || [];
+    const totalScenes = scenes.length || 1;
+
+    function getActiveScene(t) {
+      let activeIdx = 0;
+      let activeScene = scenes[0] || null;
+      for (let i = 0; i < scenes.length; i++) {
+        const sc = scenes[i];
+        if (t >= sc.start && t < sc.end) {
+          activeIdx = i;
+          activeScene = sc;
+          break;
+        }
+      }
+      if (scenes.length && t >= scenes[scenes.length - 1].start) {
+        activeIdx = scenes.length - 1;
+        activeScene = scenes[activeIdx];
+      }
+      return { activeIdx, activeScene };
+    }
+
+    function updateDom(t) {
+      const { activeIdx, activeScene } = getActiveScene(t);
+      if (activeScene) {
+        scenePill.textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(totalScenes).padStart(2, "0")}`;
+        kickerEl.textContent = activeScene.kicker || "STOIC WISDOM";
+        headlineEl.textContent = activeScene.headline || MANIFEST.title;
+      }
+
+      let activeCap = null;
+      for (const cap of MANIFEST.captions || []) {
+        if (t >= cap.start && t <= cap.end) {
+          activeCap = cap;
+          break;
+        }
+      }
+      if (activeCap) {
+        captionBox.textContent = activeCap.text;
+        captionBox.classList.toggle("hook", Boolean(activeCap.is_hook));
+        const age = Math.min(Math.max((t - activeCap.start) / 0.08, 0), 1);
+        const s = 0.92 + 0.08 * age;
+        captionBox.style.opacity = String(age);
+        captionBox.style.transform = `scale(${s.toFixed(3)})`;
+      } else {
+        captionBox.style.opacity = "0";
+      }
+    }
+
+    function setup() {
+      const cnv = createCanvas(1080, 1920, WEBGL);
+      cnv.parent("p5-holder");
+      pixelDensity(1);
+      brush.load();
+      noLoop();
+      p5Ready = true;
+      redraw();
+    }
+
+    function draw() {
+      const t = currentTime;
+      const { activeIdx } = getActiveScene(t);
+
+      // Deterministic seeds per frame derived from title FNV hash
+      randomSeed(BASE_SEED);
+      noiseSeed(BASE_SEED);
+      brush.seed(BASE_SEED);
+
+      background(242, 232, 212);
+
+      // 1. Watercolor Stoic sun/bronze wash in center
+      const sceneEnergy = 1 + (activeIdx % 3) * 0.18;
+      brush.noStroke();
+      brush.fill("#d97706", 75);
+      brush.fillBleed(0.4, "out");
+      const washR = 230 + Math.sin(t * 1.45 * sceneEnergy) * 32;
+      brush.circle(0, -40, washR);
+
+      brush.fill("#7c2d12", 55);
+      brush.fillBleed(0.35, "in");
+      brush.circle(Math.cos(t * 0.85) * 95, -40 + Math.sin(t * 0.85) * 65, 150);
+
+      // 2. Rotating Stoic Compass & Architectural Rings (charcoal & ink)
+      brush.noFill();
+      brush.pick("charcoal");
+      brush.stroke("#292524", 1.8);
+      push();
+      rotate(t * 0.32 * sceneEnergy);
+      brush.circle(0, -40, 320 + Math.sin(t * 1.8) * 18);
+      pop();
+
+      brush.pick("pen");
+      brush.stroke("#92400e", 2.2);
+      push();
+      rotate(-t * 0.45 * sceneEnergy);
+      const sq = 220 + Math.cos(t * 1.5) * 20;
+      brush.rect(-sq, -40 - sq, sq * 2, sq * 2);
+      pop();
+
+      // 3. Dynamic radiating ink rays (fast, energetic)
+      brush.pick("rotring");
+      brush.stroke("#1c1917", 1.4);
+      const rayCount = 12;
+      for (let i = 0; i < rayCount; i++) {
+        const a = (i / rayCount) * Math.PI * 2 + t * 0.58;
+        const r1 = 150 + (i % 2) * 35;
+        const r2 = 340 + Math.sin(t * 2.3 + i) * 45;
+        brush.line(
+          Math.cos(a) * r1, -40 + Math.sin(a) * r1,
+          Math.cos(a) * r2, -40 + Math.sin(a) * r2
+        );
+      }
+
+      // 4. Flowing calligraphic ink waves
+      brush.pick("pen");
+      brush.stroke("#78350f", 1.6);
+      for (let w = 0; w < 3; w++) {
+        const yBase = 260 + w * 45;
+        const xOff = Math.sin(t * 1.7 + w) * 65;
+        brush.line(-380 + xOff, yBase, 380 + xOff, yBase + Math.cos(t * 2.1 + w) * 20);
+      }
+
+      updateDom(t);
+    }
+
+    const simState = { t: 0 };
+    const tl = gsap.timeline({ paused: true });
+
+    tl.to(simState, {
+      t: DURATION,
+      duration: DURATION,
+      ease: "none",
+      onUpdate: () => {
+        currentTime = simState.t;
+        updateDom(currentTime);
+        if (p5Ready) redraw();
+      }
+    }, 0);
+
+    tl.to("#progress-fill", { scaleX: 1, duration: DURATION, ease: "none" }, 0);
+
+    for (const sc of scenes.slice(1)) {
+      tl.fromTo(
+        "#headline-card",
+        { scale: 0.95, y: 14 },
+        { scale: 1, y: 0, duration: 0.25, ease: "back.out(1.5)" },
+        sc.start
+      );
+    }
+
+    updateDom(0);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["root"] = tl;
+  </script>
+</body>
+</html>
