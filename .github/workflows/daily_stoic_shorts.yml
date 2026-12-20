@@ -48,6 +48,7 @@ jobs:
 
       - name: Run Autopilot Stoic Generator & Uploader
         env:
+          RENDER_ENGINE: "moviepy"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           CLIENT_SECRETS_JSON: ${{ secrets.CLIENT_SECRETS_JSON }}

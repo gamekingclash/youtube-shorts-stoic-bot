@@ -18,3 +18,5 @@
 
 ## Next Step
 - Monitor the next scheduled GitHub Actions `daily_stoic_shorts.yml` run for SwiftShader render time and YouTube upload.
+
+- (`2026-12-20`) Reverted workflow RENDER_ENGINE to moviepy after Dec 9-19 HyperFrames 3D drop (465.6 -> 69.9 -> 39.2 avg views; 15.7m render time) and raised title truncation cap from 52 -> 90 chars in main.py.

@@ -56,8 +56,8 @@ def _clean_stoic_title(raw_title: str) -> str:
     """Normalizes Stoic Shorts titles cleanly without dangling trailing words."""
     t = re.sub(r"#shorts", "", raw_title, flags=re.IGNORECASE).strip()
     t = re.sub(r"\s+", " ", t).strip().rstrip(".,:-")
-    if len(t) > 52:
-        t = t[:52].rsplit(" ", 1)[0].rstrip(".,:-")
+    if len(t) > 90:
+        t = t[:90].rsplit(" ", 1)[0].rstrip(".,:-")
     words = t.split()
     while len(words) > 3 and words[-1].lower().strip(".,:;-?!") in _TRAILING_DANGLING_WORDS:
         words.pop()
